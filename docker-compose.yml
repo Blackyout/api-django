@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: postgresql-seiv
+      POSTGRES_USER: postgresql_seiv_user
+      POSTGRES_PASSWORD: lls7AeXhwxfC4qYJa98wnxNpcveHPBTp
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    command: gunicorn --bind 0.0.0.0:8000 --workers 4 --timeout 120 --reload --access-logfile - --error-logfile - core.wsgi:application
+    volumes:
+      - .:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgresql_seiv_user:lls7AeXhwxfC4qYJa98wnxNpcveHPBTp@dpg-d47svm1r0fns73fm7430-a.ohio-postgres.render.com/postgresql_seiv
+      DJANGO_SETTINGS_MODULE: core.settings.dev
+
+  migrations:
+    build: .
+    command: python manage.py migrate
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgresql_seiv_user:lls7AeXhwxfC4qYJa98wnxNpcveHPBTp@dpg-d47svm1r0fns73fm7430-a.ohio-postgres.render.com/postgresql_seiv
+      DJANGO_SETTINGS_MODULE: core.settings.dev
+
+volumes:
+  postgres_data:
